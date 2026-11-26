@@ -1766,9 +1766,10 @@ class MainWindow(QMainWindow):
             if self.tabs.widget(i).modified and not self.close_tab(i, keep_one=False):
                 event.ignore()
                 return
-        self.settings.setValue("session", session)
-        self.settings.setValue("session_index", session.index(cur.path) if cur and cur.path in session else 0)
-        self.settings.setValue("geometry", self.saveGeometry())
+        if not getattr(self, "wait_mode", False):   # --wait window: keep the real session
+            self.settings.setValue("session", session)
+            self.settings.setValue("session_index", session.index(cur.path) if cur and cur.path in session else 0)
+            self.settings.setValue("geometry", self.saveGeometry())
         event.accept()
 
 
@@ -1815,11 +1816,15 @@ def main():
         QIcon.setThemeSearchPaths([str(APP_DIR / "icons")] + QIcon.themeSearchPaths())
         QIcon.setThemeName("breeze")
     files = [a for a in sys.argv[1:] if not a.startswith("-")]
+    # --wait: own window that blocks until closed (for $EDITOR, e.g. Claude Code's Ctrl+G);
+    # it neither joins nor replaces the running instance and doesn't touch the session.
+    wait_mode = "--wait" in sys.argv[1:]
 
     # Single instance: hand files to an already running window (like Notepad++).
     sock = QLocalSocket()
-    sock.connectToServer(SERVER_NAME)
-    if sock.waitForConnected(300):
+    if not wait_mode:
+        sock.connectToServer(SERVER_NAME)
+    if not wait_mode and sock.waitForConnected(300):
         sock.write(json.dumps([str(Path(f).resolve()) for f in files]).encode())
         sock.waitForBytesWritten(1000)
         sock.disconnectFromServer()
@@ -1830,11 +1835,13 @@ def main():
     OFFLINE_GUARD = OfflineGuard(app)
     QWebEngineProfile.defaultProfile().setUrlRequestInterceptor(OFFLINE_GUARD)
     win = MainWindow()
+    win.wait_mode = wait_mode
     OFFLINE_GUARD.blocked.connect(win.on_remote_blocked)
     win.apply_spellcheck()
     server = QLocalServer()
-    QLocalServer.removeServer(SERVER_NAME)
-    server.listen(SERVER_NAME)
+    if not wait_mode:
+        QLocalServer.removeServer(SERVER_NAME)
+        server.listen(SERVER_NAME)
 
     def on_connection():
         conn = server.nextPendingConnection()
@@ -1861,7 +1868,7 @@ def main():
     if files:
         for f in files:
             win.open_file(f)
-    elif not win.restore_session():
+    elif wait_mode or not win.restore_session():
         win.new_file()
     win.show()
     return app.exec()
