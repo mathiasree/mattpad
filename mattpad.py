@@ -1010,6 +1010,8 @@ class MainWindow(QMainWindow):
         self.act_hr = A(T("&Trennlinie"), lambda: self.cmd("line"), None, "newline", hint="Ctrl+Shift+H")
         self.act_headings = [A(T("Überschrift &{n}", n=n), lambda _=False, n=n: self.cmd("headings", n),
                                None, None, hint=f"Ctrl+Alt+{n}") for n in range(1, 7)]
+        # "Absatz" = turn the current heading back into normal body text
+        self.act_paragraph = A(T("&Absatz (normaler Text)"), lambda: self.cmd("paragraph"), "Ctrl+Alt+0", None)
 
         self.act_mode = {}
         for key, name in MODE_NAMES.items():
@@ -1084,6 +1086,8 @@ class MainWindow(QMainWindow):
 
         m = self.menu_format = mb.addMenu(T("&Format"))
         hm = m.addMenu(QIcon.fromTheme("format-text-heading"), T("Ü&berschrift"))
+        hm.addAction(self.act_paragraph)
+        hm.addSeparator()
         hm.addActions(self.act_headings)
         m.addSeparator()
         m.addActions([self.act_bold, self.act_italic, self.act_strike, self.act_inline_code, self.act_link])
@@ -1154,6 +1158,8 @@ class MainWindow(QMainWindow):
         btn.setToolTip(T("Überschrift"))
         btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(btn)
+        menu.addAction(self.act_paragraph)
+        menu.addSeparator()
         menu.addActions(self.act_headings)
         btn.setMenu(menu)
         tb.insertWidget(self.act_bold, btn)

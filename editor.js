@@ -63,10 +63,49 @@ function getHTML() {
   return vditor.getHTML();
 }
 
+// Inline formats that toggle. Vditor only removes them when the selection
+// *starts* inside the formatted text; a selection covering the whole word
+// (double click) would add a second marker instead (*x* -> **x**).
+const INLINE_TYPES = { bold: "strong", italic: "em", strike: "s", "inline-code": "code" };
+
+function findInline(type) {
+  const sel = getSelection();
+  if (!sel.rangeCount || vditor.getCurrentMode() !== "ir") return null;
+  const r = sel.getRangeAt(0);
+  const root = vditor.vditor.ir.element;
+  const up = (n) => {
+    for (; n && n !== root; n = n.parentNode) {
+      if (n.nodeType === 1 && n.getAttribute("data-type") === type) return n;
+    }
+    return null;
+  };
+  return up(r.startContainer) || up(r.endContainer) ||
+    [...root.querySelectorAll(`[data-type="${type}"]`)].find((e) => r.intersectsNode(e)) || null;
+}
+
 function cmd(name, arg) {
-  const el = vditor && vditor.vditor.toolbar.elements[name];
+  const el = vditor && vditor.vditor.toolbar.elements[name === "paragraph" ? "headings" : name];
   if (!el) return;
-  if (name === "headings") {
+  if (name === "paragraph") {
+    // Vditor removes the heading when its (highlighted) heading button is clicked
+    const btn = el.children[0];
+    if (btn.classList.contains("vditor-menu--current")) btn.click();
+  } else if (INLINE_TYPES[name] && findInline(INLINE_TYPES[name])) {
+    // put the caret inside the formatted text, then let Vditor remove it
+    const inline = findInline(INLINE_TYPES[name]);
+    const content = inline.children[1] || inline;
+    const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    const tn = walker.nextNode();
+    if (tn) {
+      const r = document.createRange();
+      r.setStart(tn, Math.floor(tn.length / 2));
+      r.collapse(true);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    }
+    el.children[0].classList.add("vditor-menu--current");
+    el.children[0].click();
+  } else if (name === "headings") {
     el.querySelector(`button[data-tag="h${arg}"]`).click();
   } else if (name === "edit-mode") {
     el.querySelector(`button[data-mode="${arg}"]`).click();
