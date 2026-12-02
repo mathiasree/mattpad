@@ -26,6 +26,9 @@
   <url type="homepage">https://mathiasree.com</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.2" date="2026-12-02">
+      <description><p>New app icon (M|a). Nothing is loaded from the internet anymore, only local images. Updated KaTeX and ECharts (security fixes). New --wait option.</p></description>
+    </release>
     <release version="1.0.1" date="2026-11-07">
       <description><p>First window fits small screens (e.g. 1366×768).</p></description>
     </release>
